@@ -34,8 +34,9 @@ button:focus-visible,select:focus-visible,#card:focus-visible{outline:3px solid 
 #ko p{margin:0 0 .7em}#ko p:last-child{margin:0}
 .s{transition:opacity .3s}
 #card.live.multi .s:not(.on){opacity:.6}
-.w{border-radius:.22em;padding:.04em .12em;margin:0 -.12em;transition:background .12s,color .12s;-webkit-box-decoration-break:clone;box-decoration-break:clone}
-.w.on{background:#fff;color:var(--g)}
+.w{display:inline-block;position:relative;isolation:isolate;transition:color .12s}
+.w::before{content:"";position:absolute;z-index:-1;left:-.13em;right:-.13em;top:calc(50% + var(--c,0em));height:var(--h,1.2em);transform:translateY(-50%);border-radius:.2em;background:#fff;opacity:0;transition:opacity .12s}
+.w.on{color:var(--g)}.w.on::before{opacity:1}
 #ru{margin:18px 0 0;font-size:18px;line-height:1.5}
 [hidden]{display:none!important}
 #stat{display:flex;align-items:center;gap:12px;height:46px;line-height:1.35}
@@ -381,7 +382,18 @@ $("tr").onclick=()=>{st.tr=!st.tr;save();ui()};
 $("rate").onclick=()=>{st.rate=RATES[(RATES.indexOf(st.rate)+1)%RATES.length];au.defaultPlaybackRate=au.playbackRate=st.rate;save();ui()};
 $("rep").onclick=()=>{st.rep=REPS[(REPS.indexOf(st.rep)+1)%REPS.length];save();ui()};
 addEventListener("keydown",e=>{if(e.target.tagName=="SELECT")return;if(e.key=="ArrowLeft")go(st.i-1);if(e.key=="ArrowRight")go(st.i+1)});
-function boot(d){if(d?.week)setWeek(d.week);if(d&&d.i>0&&d.i<steps.length)st.i=d.i;draw();load()}
+// Плашка подсветки центрируется по самим буквам, а не по рамке шрифта
+function fit(){
+  const x=document.createElement("canvas").getContext("2d"),f=getComputedStyle($("ko"));
+  x.font=`${f.fontWeight} 200px ${f.fontFamily}`;
+  const m=x.measureText("쌀쌀했습니다"),a=m.actualBoundingBoxAscent,d=m.actualBoundingBoxDescent;
+  if(!m.fontBoundingBoxAscent)return;
+  const r=document.documentElement.style;
+  r.setProperty("--c",((m.fontBoundingBoxAscent-m.fontBoundingBoxDescent+d-a)/400).toFixed(3)+"em");
+  r.setProperty("--h",((a+d)/200+.26).toFixed(3)+"em");
+}
+document.fonts?.addEventListener?.("loadingdone",fit);
+function boot(d){if(d?.week)setWeek(d.week);if(d&&d.i>0&&d.i<steps.length)st.i=d.i;draw();fit();load()}
 const cache={};
 $("week").onchange=e=>{stop();hidden=false;used=false;setWeek(e.target.value);st.i=0;reset();draw();load()};
 async function load(){
