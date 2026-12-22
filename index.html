@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Рассказ на среду</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1f4fa3">
+<meta name="apple-mobile-web-app-title" content="Корейский">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--g:#1f4fa3}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--g);color:#fff;font:500 16px/1.5 "Gothic A1","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;transition:background .5s;overflow:hidden}
+body[data-c="1"]{--g:#b8400a}body[data-c="2"]{--g:#0b6673}body[data-c="all"]{--g:#26313d}
+#app{height:100%;max-width:820px;margin:auto;padding:14px 18px max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+h1{margin:0;font-size:18px}
+select{font:inherit;font-weight:700;color:#fff;background:rgba(0,0,0,.24);border:0;border-radius:14px;min-height:44px;padding:0 12px;max-width:100%}select option{color:#111;background:#fff}
+button{font:inherit;color:inherit;cursor:pointer;min-height:48px;border-radius:14px;border:0;background:rgba(0,0,0,.24);padding:0 14px;touch-action:manipulation}
+button:focus-visible,select:focus-visible,#card:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.set{display:flex;gap:8px}.set button{min-height:44px;font-size:15px}
+#prog{display:flex;gap:4px}
+#prog i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.28)}
+#prog i.p{flex:2}#prog i.a{flex:3}#prog i.d{background:rgba(255,255,255,.75)}#prog i.on{background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+#card{flex:1;min-height:0;overflow-y:auto;border-radius:22px;background:rgba(0,0,0,.14);cursor:pointer;display:flex;flex-direction:column;padding:22px 20px;-webkit-tap-highlight-color:transparent}
+#in{margin:auto 0;width:100%}
+#ko{word-break:keep-all;overflow-wrap:break-word;font-weight:800;font-size:clamp(32px,8.6vw,52px);line-height:1.4}
+#card.para #ko{font-size:clamp(23px,5.8vw,34px);line-height:1.55;font-weight:700}
+#card.all #ko{font-size:clamp(20px,4.9vw,27px);line-height:1.6;font-weight:700}
+#ko p{margin:0 0 .7em}#ko p:last-child{margin:0}
+.s{transition:opacity .3s}
+#card.live.multi .s:not(.on){opacity:.6}
+.w{border-radius:.22em;padding:.04em .12em;margin:0 -.12em;transition:background .12s,color .12s;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.w.on{background:#fff;color:var(--g)}
+#ru{margin:18px 0 0;font-size:18px;line-height:1.5}
+[hidden]{display:none!important}
+#stat{display:flex;align-items:center;gap:12px;height:46px;line-height:1.35}
+#eq{display:flex;align-items:center;gap:3px;height:28px;flex:none}
+#eq i{width:4px;height:100%;border-radius:2px;background:#fff;transform:scaleY(.16)}
+.voice #eq i{animation:e .7s ease-in-out infinite alternate}
+#eq i:nth-child(2){animation-delay:-.45s!important}#eq i:nth-child(3){animation-delay:-.2s!important}#eq i:nth-child(4){animation-delay:-.6s!important}#eq i:nth-child(5){animation-delay:-.33s!important}
+@keyframes e{to{transform:scaleY(1)}}
+#num{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#gap{height:4px;border-radius:2px;background:#fff;transform:scaleX(0);transform-origin:left}
+nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+nav button{min-height:56px;font-weight:700}
+#play{background:#fff;color:var(--g)}
+#tr[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1><select id="week" aria-label="Неделя"></select></h1>
+    <div class="set"><button id="rate"></button><button id="rep"></button></div></header>
+  <div id="prog" aria-hidden="true"></div>
+  <div id="card" role="button" tabindex="0" aria-label="Текст: нажмите, чтобы скрыть или показать">
+    <div id="in"><div id="ko" lang="ko"></div><p id="ru" hidden></p></div>
+    
+  </div>
+  <div id="stat"><div id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><span id="msg" role="status">Загружаю озвучку…</span><span id="num"></span></div>
+  <div id="gap"></div>
+  <nav><button id="play">Слушать</button><button id="tr" aria-pressed="false">Перевод</button><button id="prev">Предыдущее</button><button id="next">Следующее</button></nav>
+</div>
+<script>
+{
+// Недели, новая первой. paras: абзацы из пар [корейский, перевод].
+// Озвучка и тайминги слов в clips-<id>.json: sN_M = предложение M абзаца N, pN = абзац целиком.
+const WEEKS=[
+ {
+  "id": "2026-12-23",
+  "title": "Рассказ на 23 декабря",
+  "paras": [
+   [
+    [
+     "요즘 날씨가 많이 추워졌습니다.",
+     "В последнее время сильно похолодало."
+    ],
+    [
+     "며칠 전부터 갑자기 쌀쌀해졌고, 아침저녁으로 바람도 차갑습니다.",
+     "Несколько дней назад вдруг стало зябко, утром и вечером ещё и холодный ветер."
+    ],
+    [
+     "그래서 아들과 함께 가서 겨울 신발을 샀습니다.",
+     "Поэтому мы с сыном сходили и купили зимнюю обувь."
+    ],
+    [
+     "그리고 아들 발이 커져서 작아진 신발이 몇 켤레 있습니다.",
+     "А ещё у сына выросла нога, и несколько пар обуви стали малы."
+    ],
+    [
+     "그래서 처음으로 당근마켓에 판매 글을 올렸습니다.",
+     "Поэтому я впервые разместил объявление о продаже на «Тангын-маркете»."
+    ],
+    [
+     "아직 팔리지는 않았지만, 곧 팔렸으면 좋겠습니다.",
+     "Пока не продалось, но хочется, чтобы скоро купили."
+    ]
+   ],
+   [
+    [
+     "한편 사직 수영장이 문을 닫아서 집 근처에서 다른 수영장을 찾아야 했습니다.",
+     "Тем временем бассейн «Саджик» закрылся, и пришлось искать другой рядом с домом."
+    ],
+    [
+     "지금은 연제구 국민체육센터 수영장에 일주일에 두 번 정도 다닙니다.",
+     "Сейчас хожу примерно два раза в неделю в бассейн спорткомплекса района Ёндже."
+    ],
+    [
+     "사직 수영장보다 작고 건물도 좀 오래됐습니다.",
+     "Он меньше, чем «Саджик», и здание немного старое."
+    ],
+    [
+     "그래도 물이 깨끗해서 수영하기에는 괜찮습니다.",
+     "Но вода чистая, так что плавать там вполне нормально."
+    ],
+    [
+     "어제도 수영장에 다녀왔습니다.",
+     "Вчера я тоже ходил в бассейн."
+    ],
+    [
+     "아침을 못 먹어서 수영장 근처에서 김밥 두 줄을 사 먹었는데, 조금 과식했습니다.",
+     "Не успел позавтракать, купил у бассейна два кимбаба и немного переел."
+    ],
+    [
+     "그리고 이마트에서 장을 보고, 집에서 국도 끓였습니다.",
+     "А ещё закупился в Emart и сварил дома суп."
+    ]
+   ],
+   [
+    [
+     "또한 이번 주에 한국에 사는 러시아어권 사람들의 모임에 가입했습니다.",
+     "Ещё на этой неделе я вступил в сообщество русскоязычных в Корее."
+    ],
+    [
+     "회원은 100명 정도이고, 대부분 디지털 제품을 만드는 사람들입니다.",
+     "Там около 100 человек, в основном они делают цифровые продукты."
+    ],
+    [
+     "다들 젊고 활발해서 분위기가 아주 좋습니다.",
+     "Все молодые и активные, поэтому атмосфера отличная."
+    ],
+    [
+     "저도 요즘 친구를 사귈 수 있는 앱을 만들기 시작했습니다.",
+     "Я тоже недавно начал делать приложение, где можно найти друзей."
+    ]
+   ]
+  ]
+ },
+ {
+  "id": "2026-12-16",
+  "title": "Рассказ на 16 декабря",
+  "paras": [
+   [
+    [
+     "지난주에 저는 베트남 푸꾸옥에 다녀왔습니다.",
+     "На прошлой неделе я съездил на Фукуок во Вьетнаме."
+    ],
+    [
+     "12월 1일에 부산에서 출발해서 8일 밤에 돌아오는 비행기를 탔고, 9일 아침에 부산에 도착했습니다.",
+     "1 декабря вылетел из Пусана, ночью 8-го сел на обратный самолёт и утром 9-го прибыл в Пусан."
+    ],
+    [
+     "푸꾸옥이 정말 마음에 들었습니다.",
+     "Фукуок мне очень понравился."
+    ],
+    [
+     "예전에 몬테네그로에 갔을 때처럼, 꼭 다시 가고 싶은 곳이 되었습니다.",
+     "Как когда-то Черногория, он стал местом, куда обязательно хочется вернуться."
+    ],
+    [
+     "그때는 거의 20년 전이었는데 아직도 기억이 생생합니다.",
+     "Та поездка была почти 20 лет назад, а воспоминания до сих пор свежие."
+    ],
+    [
+     "날씨는 30도 정도였지만 생각보다 덥지 않았습니다.",
+     "Погода была около 30 градусов, но не так жарко, как я думал."
+    ],
+    [
+     "습하지도 않아서 부산 여름보다 훨씬 지내기 편했습니다.",
+     "И не влажно, поэтому переносилось намного легче, чем лето в Пусане."
+    ],
+    [
+     "저녁에는 가끔 조금 쌀쌀하기도 했습니다.",
+     "Вечером иногда даже было немного прохладно."
+    ]
+   ],
+   [
+    [
+     "그리고 과일이 정말 맛있었습니다.",
+     "А ещё фрукты были очень вкусные."
+    ],
+    [
+     "잘 익은 망고와 망고스틴, 수박과 멜론을 많이 먹었습니다.",
+     "Много ел спелых манго и мангустинов, арбузов и дынь."
+    ],
+    [
+     "바다도 따뜻하고 맑아서 물고기들이 잘 보였습니다.",
+     "Море тёплое и прозрачное, рыб было хорошо видно."
+    ],
+    [
+     "해변 모래는 거의 하얀색이었습니다.",
+     "Песок на пляже почти белый."
+    ],
+    [
+     "시장과 식당에는 랍스터, 큰 새우, 가리비, 성게 같은 해산물이 많았습니다.",
+     "На рынках и в ресторанах много морепродуктов: лобстеры, крупные креветки, гребешки, морские ежи."
+    ],
+    [
+     "호텔이 서쪽 해변에 있어서 매일 저녁 해변에서 노을을 봤습니다.",
+     "Отель был на западном побережье, поэтому каждый вечер смотрел закат на пляже."
+    ],
+    [
+     "정말 아름다웠고 잊을 수 없는 시간이었습니다.",
+     "Было очень красиво, незабываемое время."
+    ],
+    [
+     "물가도 한국보다 두 배 정도 쌌습니다.",
+     "Цены примерно в два раза ниже, чем в Корее."
+    ],
+    [
+     "그래서 한국 사람들도 많이 와서 쉬는 것 같았습니다.",
+     "Поэтому, похоже, много корейцев приезжают туда отдыхать."
+    ],
+    [
+     "그런데 관광지 밖에서는 사람들이 아직 가난하게 사는 것 같아서 마음이 조금 무거웠습니다.",
+     "Но вне туристических мест люди, кажется, всё ещё живут бедно, и от этого было немного тяжело на душе."
+    ]
+   ],
+   [
+    [
+     "한편 섬 남쪽에도 다녀왔습니다.",
+     "А ещё съездил на юг острова."
+    ],
+    [
+     "거기에는 세계에서 가장 긴 케이블카라고 하는 것이 있는데, 기네스 기록도 있다고 합니다.",
+     "Там канатная дорога, которую называют самой длинной в мире, у неё даже есть рекорд Гиннеса."
+    ],
+    [
+     "케이블카를 타고 작은 섬에 가면 워터파크와 예쁜 해변이 있습니다.",
+     "На канатке попадаешь на маленький остров, где аквапарк и красивый пляж."
+    ],
+    [
+     "사람들이 천국 같다고 하는 곳입니다.",
+     "Люди говорят, что там как в раю."
+    ],
+    [
+     "북쪽에는 '작은 베네치아' 같은 마을도 있었습니다.",
+     "На севере был городок вроде «Малой Венеции»."
+    ],
+    [
+     "운하에서 곤돌라가 다니고, 운하 옆에서 밥을 먹으면서 구경할 수 있었습니다.",
+     "По каналу ходят гондолы, можно есть рядом с каналом и смотреть."
+    ],
+    [
+     "한 배에서는 크리스마스 옷을 입은 사람들이 캐럴을 불렀는데 분위기가 정말 좋았습니다.",
+     "На одной лодке люди в рождественских костюмах пели колядки, атмосфера была замечательная."
+    ],
+    [
+     "부산에서 푸꾸옥까지 비행기로 다섯 시간 반, 돌아올 때는 네 시간 반 걸렸습니다.",
+     "Из Пусана до Фукуока лететь пять с половиной часов, обратно, четыре с половиной."
+    ],
+    [
+     "기회가 있으면 꼭 가 보라고 추천하고 싶습니다.",
+     "Если будет возможность, обязательно рекомендую съездить."
+    ]
+   ]
+  ]
+ }
+];
+const $=i=>document.getElementById(i),KEY="kt2";
+const RATES=[1,.85,.7],REPS=[3,1,2,0];
+let T,steps,week;
+function setWeek(id){
+  week=WEEKS.find(w=>w.id==id)||WEEKS[0];T=week.paras;steps=[];
+  T.forEach((p,i)=>{p.forEach((_,j)=>steps.push({k:"s",p:i,s:j}));steps.push({k:"p",p:i})});
+  steps.push({k:"a"});$("week").value=week.id;
+}
+$("week").innerHTML=WEEKS.map(w=>`<option value="${w.id}">${w.title}</option>`).join("");
+setWeek();
+let st={i:0,rate:1,rep:3,tr:false};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||"{}"),{i:0})}catch(e){}
+const hot=window.claude?.hot;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+let clips=null,playing=false,hidden=false,used=false,tok=0,timer=0,raf=0,round=0,part=0,words=[],mid=false,barAnim=null;
+const au=new Audio();
+const cur=()=>steps[st.i];
+const parts=()=>{const c=cur();return c.k=="s"?[`s${c.p}_${c.s}`]:c.k=="p"?["p"+c.p]:T.map((_,i)=>"p"+i)};
+const rateTxt=r=>String(r).replace(".",",")+"×";
+
+function draw(){
+  const c=cur(),card=$("card");
+  document.body.dataset.c=c.k=="a"?"all":c.p;
+  card.className=c.k=="s"?"":c.k=="p"?"para multi":"all multi";
+  const ps=c.k=="s"?[[T[c.p][c.s]]]:c.k=="p"?[T[c.p]]:T;
+  $("ko").innerHTML=ps.map(p=>"<p>"+p.map(s=>'<span class="s">'+s[0].split(" ").map(w=>`<span class="w">${w}</span>`).join(" ")+"</span>").join(" ")+"</p>").join("");
+  words=[...$("ko").children].map(p=>[...p.querySelectorAll(".w")]);
+  $("ru").textContent=ps.map(p=>p.map(s=>s[1]).join(" ")).join("\n\n");$("ru").style.whiteSpace="pre-line";
+  $("prog").innerHTML=steps.map((x,i)=>`<i class="${x.k} ${i<st.i?"d":i==st.i?"on":""}"></i>`).join("");
+  $("num").textContent=`${st.i+1} из ${steps.length}`;
+  card.scrollTop=0;ui();
+}
+function where(){const c=cur();return c.k=="s"?`Абзац ${c.p+1}, предложение ${c.s+1}`:c.k=="p"?`Абзац ${c.p+1} целиком`:"Весь текст"}
+function ui(){
+  $("in").hidden=hidden;$("ru").hidden=!st.tr;
+  $("tr").setAttribute("aria-pressed",st.tr);
+  $("play").textContent=playing?"Пауза":"Слушать";
+  $("rate").textContent="Скорость "+rateTxt(st.rate);
+  $("rep").textContent=st.rep?"Повтор "+st.rep+"×":"По кругу";
+  $("card").classList.toggle("live",playing);
+}
+function msg(t){$("msg").textContent=t}
+function mark(w){
+  document.querySelectorAll(".w.on,.s.on").forEach(e=>{if(e!=w&&!(w&&e.contains(w)))e.classList.remove("on")});
+  if(!w||w.classList.contains("on"))return;
+  w.classList.add("on");
+  const s=w.parentElement;
+  if(!s.classList.contains("on")){s.classList.add("on");
+    const c=$("card"),r=s.getBoundingClientRect(),q=c.getBoundingClientRect();
+    if(r.top<q.top+16||r.bottom>q.bottom-16)c.scrollBy({top:r.top-q.top-q.height*.3,behavior:"smooth"})}
+}
+function track(){
+  cancelAnimationFrame(raf);
+  const ts=clips[parts()[part]].w,els=words[part]||[],my=tok;
+  const f=()=>{if(my!=tok)return;const t=au.currentTime;let n=-1;
+    for(let i=0;i<ts.length&&ts[i][0]<=t+.04;i++)n=i;
+    mark(n<0?null:els[n]);raf=requestAnimationFrame(f)};
+  f();
+}
+function halt(){tok++;clearTimeout(timer);cancelAnimationFrame(raf);barAnim?.cancel();barAnim=null;au.pause();document.body.classList.remove("voice")}
+function start(resume){
+  if(!clips)return;
+  halt();playing=true;used=true;hidden=false;ui();
+  const my=tok;
+  if(!resume||!mid){au.src=clips[parts()[part]].url;mid=true}
+  au.defaultPlaybackRate=au.playbackRate=st.rate;
+  msg(where()+(cur().k=="s"&&st.rep!=1?`, ${st.rep?`повтор ${round+1} из ${st.rep}`:`круг ${round+1}`}`:""));
+  au.play().then(()=>{if(my!=tok)return;document.body.classList.add("voice");track()}).catch(e=>{
+    if(my!=tok)return;stop();msg("Звук не запустился. Нажмите «Слушать» ещё раз")});
+}
+function stop(){halt();playing=false;ui()}
+function wait(ms,show,fn){
+  const my=tok;
+  if(show&&$("gap").animate)barAnim=$("gap").animate([{transform:"scaleX(1)"},{transform:"scaleX(0)"}],{duration:ms});
+  timer=setTimeout(()=>{if(my==tok)fn()},ms);
+}
+au.onended=()=>{
+  if(!playing)return;
+  const d=au.duration*1000/st.rate;
+  tok++;cancelAnimationFrame(raf);mark(null);mid=false;document.body.classList.remove("voice");
+  if(cur().k=="s"){
+    msg("Повторите вслух");
+    wait(d+600,true,()=>{round++;if(!st.rep||round<st.rep)start();else advance()});
+  }else if(part<parts().length-1){part++;wait(500,false,()=>start())}
+  else wait(1300,false,advance);
+};
+function reset(){round=0;part=0;mid=false;mark(null)}
+function advance(){
+  if(st.i<steps.length-1){st.i++;reset();draw();start()}
+  else{stop();st.i=0;reset();draw();msg("Готово. «Слушать» начнёт сначала")}
+}
+function go(n){
+  if(!clips)return;
+  halt();st.i=Math.max(0,Math.min(steps.length-1,n));hidden=false;reset();draw();start();
+}
+function tap(){
+  if(!clips)return;
+  if(hidden||!used){reset();start();return}
+  stop();reset();hidden=true;ui();msg(where());
+}
+$("card").onclick=tap;
+$("card").onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();tap()}};
+$("play").onclick=()=>{if(playing){stop();msg("Пауза")}else start(true)};
+$("prev").onclick=()=>go(st.i-1);
+$("next").onclick=()=>go(st.i+1);
+$("tr").onclick=()=>{st.tr=!st.tr;save();ui()};
+$("rate").onclick=()=>{st.rate=RATES[(RATES.indexOf(st.rate)+1)%RATES.length];au.defaultPlaybackRate=au.playbackRate=st.rate;save();ui()};
+$("rep").onclick=()=>{st.rep=REPS[(REPS.indexOf(st.rep)+1)%REPS.length];save();ui()};
+addEventListener("keydown",e=>{if(e.target.tagName=="SELECT")return;if(e.key=="ArrowLeft")go(st.i-1);if(e.key=="ArrowRight")go(st.i+1)});
+function boot(d){if(d?.week)setWeek(d.week);if(d&&d.i>0&&d.i<steps.length)st.i=d.i;draw();load()}
+const cache={};
+$("week").onchange=e=>{stop();hidden=false;used=false;setWeek(e.target.value);st.i=0;reset();draw();load()};
+async function load(){
+  const id=week.id;clips=cache[id]||null;
+  if(clips){msg("Нажмите на текст, чтобы начать");return}
+  msg("Загружаю озвучку…");
+  try{
+    const r=await fetch(`clips-${id}.json`);if(!r.ok)throw 0;
+    const j=await r.json();
+    for(const k in j){const b=Uint8Array.from(atob(j[k].a),c=>c.charCodeAt(0));j[k].url=URL.createObjectURL(new Blob([b],{type:"audio/mpeg"}));delete j[k].a}
+    cache[id]=j;if(week.id!=id)return;clips=j;msg("Нажмите на текст, чтобы начать");
+  }catch(e){if(week.id==id)msg("Озвучка не загрузилась. Обновите страницу")}
+}
+hot?.snapshot(()=>({i:st.i,week:week.id}));
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+</body>
+</html>
