@@ -23,9 +23,16 @@ select{font:inherit;font-weight:700;color:#fff;background:rgba(0,0,0,.24);border
 button{font:inherit;color:inherit;cursor:pointer;min-height:48px;border-radius:14px;border:0;background:rgba(0,0,0,.24);padding:0 14px;touch-action:manipulation}
 button:focus-visible,select:focus-visible,#card:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .set{display:flex;gap:8px}.set button{min-height:44px;font-size:15px}
-#prog{display:flex;gap:4px}
-#prog i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.28)}
-#prog i.p{flex:2}#prog i.a{flex:3}#prog i.d{background:rgba(255,255,255,.75)}#prog i.on{background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+#prog{position:relative;display:flex;gap:8px;margin:-8px 0 -4px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#prog div{display:flex;flex-direction:column;min-width:54px}#prog .seg{min-width:0}
+#prog .seg{flex-direction:row;gap:3px;height:36px;align-items:center;cursor:pointer;touch-action:none}
+#prog i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.3);transition:height .12s}
+#prog i.p{flex:1.6}#prog i.d{background:rgba(255,255,255,.75)}
+#prog i.on{background:#fff;height:16px}#prog.drag i.on{height:8px;background:rgba(255,255,255,.75)}#prog.drag i.to{background:#fff;height:24px}
+#prog button{min-height:44px;padding:0 4px;font-size:14px;border-radius:12px;white-space:nowrap;overflow:hidden}
+#prog button.on{background:#fff;color:var(--g);font-weight:700}
+#tip{position:absolute;z-index:3;left:0;right:0;bottom:calc(100% - 2px);background:#fff;color:#14181d;border-radius:14px;padding:10px 14px;box-shadow:0 4px 18px rgba(0,0,0,.35);pointer-events:none}
+#tip b{display:block;font-size:14px}#tip span{display:block;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #card{flex:1;min-height:0;overflow-y:auto;border-radius:22px;background:rgba(0,0,0,.14);cursor:pointer;display:flex;flex-direction:column;padding:22px 20px;-webkit-tap-highlight-color:transparent}
 #in{margin:auto 0;width:100%}
 #ko{word-break:keep-all;overflow-wrap:break-word;font-weight:800;font-size:clamp(32px,8.6vw,52px);line-height:1.4}
@@ -45,7 +52,7 @@ button:focus-visible,select:focus-visible,#card:focus-visible{outline:3px solid 
 .voice #eq i{animation:e .7s ease-in-out infinite alternate}
 #eq i:nth-child(2){animation-delay:-.45s!important}#eq i:nth-child(3){animation-delay:-.2s!important}#eq i:nth-child(4){animation-delay:-.6s!important}#eq i:nth-child(5){animation-delay:-.33s!important}
 @keyframes e{to{transform:scaleY(1)}}
-#num{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#num{margin-left:auto;flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}
 #gap{height:4px;border-radius:2px;background:#fff;transform:scaleX(0);transform-origin:left}
 nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 nav button{min-height:56px;font-weight:700}
@@ -58,7 +65,7 @@ nav button{min-height:56px;font-weight:700}
 <div id="app">
   <header><h1><select id="week" aria-label="Неделя"></select></h1>
     <div class="set"><button id="rate"></button><button id="rep"></button></div></header>
-  <div id="prog" aria-hidden="true"></div>
+  <div id="prog"></div>
   <div id="card" role="button" tabindex="0" aria-label="Текст: нажмите, чтобы скрыть или показать">
     <div id="in"><div id="ko" lang="ko"></div><p id="ru" hidden></p></div>
     
@@ -301,11 +308,35 @@ function draw(){
   $("ko").innerHTML=ps.map(p=>"<p>"+p.map(s=>'<span class="s">'+s[0].split(" ").map(w=>`<span class="w">${w}</span>`).join(" ")+"</span>").join(" ")+"</p>").join("");
   words=[...$("ko").children].map(p=>[...p.querySelectorAll(".w")]);
   $("ru").textContent=ps.map(p=>p.map(s=>s[1]).join(" ")).join("\n\n");$("ru").style.whiteSpace="pre-line";
-  $("prog").innerHTML=steps.map((x,i)=>`<i class="${x.k} ${i<st.i?"d":i==st.i?"on":""}"></i>`).join("");
+  bar();
   $("num").textContent=`${st.i+1} из ${steps.length}`;
   card.scrollTop=0;ui();
 }
-function where(){const c=cur();return c.k=="s"?`Абзац ${c.p+1}, предложение ${c.s+1}`:c.k=="p"?`Абзац ${c.p+1} целиком`:"Весь текст"}
+// Навигация: группа на каждый абзац и «Весь»; отрезок = шаг, кнопка = начало абзаца
+function bar(){
+  const c=cur(),seg=(x,i)=>`<i data-i="${i}" class="${x.k} ${i<st.i?"d":i==st.i?"on":""}"></i>`;
+  const grp=(p,name,full)=>{
+    const ids=steps.map((x,i)=>i).filter(i=>p<0?steps[i].k=="a":steps[i].p===p);
+    const on=p<0?c.k=="a":c.p===p;
+    return `<div style="flex:${Math.max(ids.length,4)} 1 0"><div class="seg" aria-hidden="true">${ids.map(i=>seg(steps[i],i)).join("")}</div><button data-go="${ids[0]}" class="${on?"on":""}" aria-label="${full}"${on?' aria-current="step"':""}>${name}</button></div>`};
+  $("prog").innerHTML='<div id="tip" hidden></div>'+T.map((_,p)=>grp(p,"Абзац "+(p+1),"Перейти к абзацу "+(p+1))).join("")+grp(-1,"Весь","Перейти ко всему тексту");
+}
+let drag=-1;
+function aim(x){
+  let best=0,d=1e9;
+  $("prog").querySelectorAll("i").forEach(e=>{const r=e.getBoundingClientRect(),q=x<r.left?r.left-x:x>r.right?x-r.right:0;if(q<d){d=q;best=+e.dataset.i}});
+  drag=best;$("prog").classList.add("drag");
+  $("prog").querySelectorAll("i").forEach(e=>e.classList.toggle("to",+e.dataset.i==best));
+  const s=steps[best],t=$("tip");t.hidden=false;
+  t.innerHTML=`<b>${where(s)}</b><span lang="ko">${s.k=="a"?T[0][0][0]:T[s.p][s.s||0][0]}</span>`;
+}
+function drop(){drag=-1;$("prog").classList.remove("drag");$("prog").querySelectorAll(".to").forEach(e=>e.classList.remove("to"));$("tip").hidden=true}
+$("prog").addEventListener("pointerdown",e=>{if(!e.target.closest(".seg")||e.button)return;e.preventDefault();try{$("prog").setPointerCapture(e.pointerId)}catch(_){}aim(e.clientX)});
+$("prog").addEventListener("pointermove",e=>{if(drag>=0)aim(e.clientX)});
+$("prog").addEventListener("pointerup",()=>{if(drag<0)return;const n=drag;drop();go(n)});
+$("prog").addEventListener("pointercancel",drop);
+$("prog").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)go(+b.dataset.go)});
+function where(c=cur()){return c.k=="s"?`Абзац ${c.p+1}, предложение ${c.s+1}`:c.k=="p"?`Абзац ${c.p+1} целиком`:"Весь текст"}
 function ui(){
   $("in").hidden=hidden;$("ru").hidden=!st.tr;
   $("tr").setAttribute("aria-pressed",st.tr);
@@ -366,7 +397,7 @@ function advance(){
 }
 function go(n){
   if(!clips)return;
-  halt();st.i=Math.max(0,Math.min(steps.length-1,n));hidden=false;reset();draw();start();
+  halt();st.i=Math.max(0,Math.min(steps.length-1,n));used=true;hidden=false;reset();draw();start();
 }
 function tap(){
   if(!clips)return;
